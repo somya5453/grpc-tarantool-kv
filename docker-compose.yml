@@ -1,0 +1,40 @@
+version: '3.9'
+
+services:
+
+  tarantool:
+    image: tarantool/tarantool:3.2
+    platform: linux/arm64
+    container_name: tarantool-kv
+    ports:
+      - "3301:3301"
+    volumes:
+      - ./tarantool/init.lua:/opt/tarantool/init.lua:ro
+      - tarantool_data:/var/lib/tarantool
+    command: tarantool /opt/tarantool/init.lua
+    healthcheck:
+      test: ["CMD-SHELL", "tarantool --help || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  grpc-kv-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    platform: linux/arm64
+    container_name: grpc-kv-service
+    ports:
+      - "50051:50051"
+    environment:
+      TARANTOOL_HOST: tarantool
+      TARANTOOL_PORT: 3301
+      TARANTOOL_USER: kv_user
+      TARANTOOL_PASS: kv_pass
+      GRPC_PORT: 50051
+    depends_on:
+      tarantool:
+        condition: service_healthy
+
+volumes:
+  tarantool_data:
